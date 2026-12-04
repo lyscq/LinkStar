@@ -1,5 +1,6 @@
 <div align="center">
-
+# 注明：该LinkStar著作权归ZluxYao，只是因使用过程中遇到自动断连及日志累计太多等问题进行了两次版本更新。
+<br>
 <img src="docs/img/logo.png" alt="LinkStar Logo" width="140">
 
 # LinkStar
@@ -16,6 +17,8 @@
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#开发者指南)
 
 **简体中文** · [English](README.en-US.md)
+
+本次更新连续迭代两个版本，版本0.7.2更新了端口提权、日志一键清除， 0.7.3更新了STUN 周期性断连修复、日志自动清除周期具体在md。
 
 ![LinkStar Home](docs/img/home.jpg)
 
@@ -430,7 +433,7 @@ cd web/admin && npm install && npm run dev
 
 ## 社区交流
 
-遇到问题、想反馈需求或一起讨论，欢迎加入交流群：
+遇到问题、想反馈需求或一起讨论，可以去加入ZluxYao的交流群：
 
 - **QQ 群**：`1053565441
 - <img src="docs/img/qq.png" alt="qq群二维码" width="240">
