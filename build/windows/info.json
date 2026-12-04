@@ -1,0 +1,19 @@
+{
+  "fixed": {
+    "file_version": "0.7.3",
+    "product_version": "0.7.3"
+  },
+  "info": {
+    "0409": {
+      "FileVersion": "0.7.3",
+      "ProductVersion": "0.7.3",
+      "OriginalFilename": "linkstar-desktop.exe",
+      "InternalName": "linkstar",
+      "CompanyName": "LinkStar",
+      "FileDescription": "LinkStar 桌面控制台",
+      "LegalCopyright": "Copyright 2026 LinkStar",
+      "ProductName": "LinkStar",
+      "Comments": "LinkStar 桌面控制台"
+    }
+  }
+}
