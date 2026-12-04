@@ -9,7 +9,7 @@
 
 面向家庭服务器 / NAS / 软路由的网络入口工具——**STUN + UPnP** 打洞、**DDNS** 跟着家宽 IP 走、**证书**和**反向代理**都在里面，再配一个导航主页。
 
-[![Release](https://img.shields.io/github/v/release/ZluxYao/LinkStar?label=Release&color=success)](https://github.com/ZluxYao/LinkStar/releases/latest)
+[![Release](https://img.shields.io/github/v/release/ZluxYao/LinkStar?label=Release&color=success)](https://github.com/lyscq/LinkStar/releases/latest)
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white)](go.mod)
 [![STUN](https://img.shields.io/badge/NAT-STUN%20%2B%20UPnP-orange)](#内网穿透)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
