@@ -1,0 +1,9 @@
+#!/bin/bash
+# 配置变更前：停掉服务，避免改配置时写一半
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"
+APPDEST="${TRIM_APPDEST:-$(cd "$HERE/.." && pwd)}"
+if [ -x "$APPDEST/cmd/main" ]; then
+    "$APPDEST/cmd/main" stop >/dev/null 2>&1 || true
+fi
+exit 0

@@ -1,5 +1,6 @@
 import type {
   AcmeProvider,
+  BackupInfo,
   Certificate,
   CertSource,
   DdnsConfig,
@@ -11,6 +12,9 @@ import type {
   LogEntry,
   NatTypeInfo,
   NetInterface,
+  NotifyChannel,
+  NotifyConfigView,
+  NotifySavePayload,
   ProxyConfig,
   ProxyEntry,
   ProxyPrivilegeStatus,
@@ -535,6 +539,66 @@ export const issueCert = (id: number) =>
     body: JSON.stringify({ id }),
   })
 
+/**
+ * 下载已签发证书的证书链或私钥 PEM。
+ * 后端返回的是文件流而不是 JSON 信封，所以这里单独走 fetch + blob，
+ * 并手动带上与 request() 相同的鉴权头。下载成功后触发浏览器保存。
+ */
+export const downloadCertPEM = async (id: number, kind: 'cert' | 'key') => {
+  const headers: Record<string, string> = {}
+  const token = getToken()
+  if (token) headers['Authorization'] = `Bearer ${token}`
+  const secret = sessionStorage.getItem(DESKTOP_SECRET_KEY)
+  if (secret) headers['X-LinkStar-Desktop'] = secret
+
+  const resp = await fetch(`/api/cert/download?id=${id}&kind=${kind}`, { headers })
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+
+  // 后端失败时仍返回 JSON 信封（code != 0），识别出来把后端的 msg 抛给用户
+  const ctype = resp.headers.get('Content-Type') || ''
+  if (ctype.includes('application/json')) {
+    const json = (await resp.json()) as ApiResponse<unknown>
+    if (json.code === 401) clearToken()
+    if (json.code === 401 && !location.hash.startsWith('#/login')) location.hash = '#/login'
+    if (json.code === 428 && !location.hash.startsWith('#/setup')) location.hash = '#/setup'
+    throw new Error(json.msg || '下载失败')
+  }
+
+  const blob = await resp.blob()
+  const disposition = resp.headers.get('Content-Disposition') || ''
+  const m =
+    /filename\*=UTF-8''([^;]+)/i.exec(disposition) ||
+    /filename="([^"]+)"/i.exec(disposition) ||
+    /filename=([^;]+)/i.exec(disposition)
+  const filename = m ? decodeURIComponent(m[1].trim()) : kind === 'key' ? 'privkey.pem' : 'fullchain.pem'
+
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+// ===================== 通知设置 =====================
+
+export const getNotifyConfig = () => request<NotifyConfigView>('/api/notify/config')
+
+export const saveNotifyConfig = (body: NotifySavePayload) =>
+  request<NotifyConfigView>('/api/notify/config', {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  })
+
+/** 向单个渠道发送测试通知，即使该渠道未启用也能测 */
+export const testNotify = (channel: NotifyChannel) =>
+  request<unknown>('/api/notify/test', {
+    method: 'POST',
+    body: JSON.stringify({ channel }),
+  })
+
 // ===================== 反向代理 =====================
 
 /** 入口设置 + 监听状态 + 站点表 */
@@ -609,3 +673,64 @@ export const testProxySite = (body: ProxySitePayload) =>
     method: 'POST',
     body: JSON.stringify(body),
   })
+
+// ===================== 备份与还原 =====================
+
+export const listBackups = () => request<BackupInfo[]>('/api/system/backup/list')
+
+export const createBackup = () =>
+  request<{ name: string }>('/api/system/backup/create', { method: 'POST' })
+
+export const deleteBackup = (name: string) =>
+  request<unknown>(`/api/system/backup?name=${encodeURIComponent(name)}`, { method: 'DELETE' })
+
+/** 上传备份包还原设置，返回还原的文件数 */
+export const restoreBackup = (file: File) => {
+  const fd = new FormData()
+  fd.append('file', file)
+  return request<{ files: number }>('/api/system/backup/restore', {
+    method: 'POST',
+    body: fd,
+  })
+}
+
+/**
+ * 下载备份包。后端返回 zip 文件流而不是 JSON 信封，所以这里单独走 fetch + blob，
+ * 并手动带上与 request() 相同的鉴权头。
+ */
+export const downloadBackup = async (name: string) => {
+  const headers: Record<string, string> = {}
+  const token = getToken()
+  if (token) headers['Authorization'] = `Bearer ${token}`
+  const secret = sessionStorage.getItem(DESKTOP_SECRET_KEY)
+  if (secret) headers['X-LinkStar-Desktop'] = secret
+
+  const resp = await fetch(`/api/system/backup/download?name=${encodeURIComponent(name)}`, { headers })
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+
+  const ctype = resp.headers.get('Content-Type') || ''
+  if (ctype.includes('application/json')) {
+    const json = (await resp.json()) as ApiResponse<unknown>
+    if (json.code === 401) clearToken()
+    if (json.code === 401 && !location.hash.startsWith('#/login')) location.hash = '#/login'
+    if (json.code === 428 && !location.hash.startsWith('#/setup')) location.hash = '#/setup'
+    throw new Error(json.msg || '下载失败')
+  }
+
+  const blob = await resp.blob()
+  const disposition = resp.headers.get('Content-Disposition') || ''
+  const m =
+    /filename\*=UTF-8''([^;]+)/i.exec(disposition) ||
+    /filename="([^"]+)"/i.exec(disposition) ||
+    /filename=([^;]+)/i.exec(disposition)
+  const filename = m ? decodeURIComponent(m[1].trim()) : name
+
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}

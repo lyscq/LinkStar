@@ -7,6 +7,7 @@ export type PageKey =
   | 'settings'
   | 'logs'
   | 'notify'
+  | 'backup'
 
 export interface LogEntry {
   time: string
@@ -496,4 +497,64 @@ export interface ProxyProbeResult {
   mismatch: boolean
   latencyMs: number
   message: string
+}
+
+// ===================== 通知设置 =====================
+
+export interface NotifyWeComView {
+  enabled: boolean
+  webhook: string
+}
+
+export interface NotifyDingTalkView {
+  enabled: boolean
+  webhook: string
+  /** 已配置加签密钥（明文不回前端） */
+  hasSecret: boolean
+}
+
+export interface NotifyEmailView {
+  enabled: boolean
+  smtpHost: string
+  smtpPort: number
+  username: string
+  from: string
+  to: string
+  useTLS: boolean
+  /** 已配置密码（明文不回前端） */
+  hasPass: boolean
+}
+
+export interface NotifyConfigView {
+  wecom: NotifyWeComView
+  dingtalk: NotifyDingTalkView
+  email: NotifyEmailView
+  /** 消息正文模板，支持 #{key} 占位符 */
+  message: string
+}
+
+export type NotifyChannel = 'wecom' | 'dingtalk' | 'email'
+
+/** 报文：secret / password 留空表示沿用旧值 */
+export interface NotifySavePayload {
+  wecom: { enabled: boolean; webhook: string }
+  dingtalk: { enabled: boolean; webhook: string; secret: string }
+  email: {
+    enabled: boolean
+    smtpHost: string
+    smtpPort: number
+    username: string
+    password: string
+    from: string
+    to: string
+    useTLS: boolean
+  }
+  message: string
+}
+
+/** 一份设置数据备份的元信息 */
+export interface BackupInfo {
+  name: string
+  size: number
+  time: string
 }

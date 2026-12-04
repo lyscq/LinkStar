@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { AppShell } from './layout/AppShell'
+import { Backup } from './pages/Backup'
 import { Cert } from './pages/Cert'
 import { Dashboard } from './pages/Dashboard'
 import { Ddns } from './pages/Ddns'
 import { Logs } from './pages/Logs'
+import { Notify } from './pages/Notify'
 import { Placeholder } from './pages/Placeholder'
 import { ReverseProxy } from './pages/ReverseProxy'
 import { Settings } from './pages/Settings'
@@ -81,6 +83,10 @@ function App() {
         return <Settings />
       case 'logs':
         return <Logs />
+      case 'notify':
+        return <Notify />
+      case 'backup':
+        return <Backup />
       default: {
         const item = findNav(page)
         return <Placeholder name={item?.label ?? page} />

@@ -1,0 +1,6 @@
+# fpk 生命周期脚本在飞牛 fnOS（Linux）上执行，必须保持 LF 行尾。
+# Windows 上 core.autocrlf=true 会把它们检出成 CRLF，导致 #!/bin/bash 的
+# shebang 带上 \r 而无法执行，应用中心启动即失败。这里强制锁定 LF。
+fpk-build/stage/cmd/** text eol=lf
+fpk-build/stage/app/wizard/** text eol=lf
+*.sh text eol=lf

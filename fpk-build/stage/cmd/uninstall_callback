@@ -1,0 +1,8 @@
+#!/bin/bash
+# 卸载后：只清理 PID 和运行日志，保留用户配置/证书/数据
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"
+APPDEST="${TRIM_APPDEST:-$(cd "$HERE/.." && pwd)}"
+PKGVAR="${TRIM_PKGVAR:-$APPDEST/var}"
+rm -f "$PKGVAR/linkstar.pid" 2>/dev/null || true
+exit 0

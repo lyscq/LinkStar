@@ -1,0 +1,123 @@
+#!/bin/bash
+# LinkStar for 飞牛 fnOS —— 生命周期主控脚本
+#   main start | stop | restart | status
+# 说明:
+#   * LinkStar 监听 3333，管理后台 /linkstar/，导航主页 /。
+#   * 它用相对路径读写 config/ data/ logs/，所以必须在 PKGVAR 下启动，
+#     这样配置、证书、日志都落在持久目录，升级/重装不丢。
+#   * 反代 80/443 等特权端口由应用内「获取端口权限」开关处理，本脚本不管。
+set -u
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+APPDEST="${TRIM_APPDEST:-$(cd "$HERE/.." && pwd)}"
+PKGVAR="${TRIM_PKGVAR:-$APPDEST/var}"
+PKGTMP="${TRIM_PKGTMP:-$APPDEST/tmp}"
+PKGHOME="${TRIM_PKGHOME:-$APPDEST/home}"
+BIN="$APPDEST/bin/linkstar"
+PID_FILE="$PKGVAR/linkstar.pid"
+RUN_LOG="$PKGVAR/linkstar-run.log"
+PORT=3333
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "$RUN_LOG" 2>/dev/null || true
+}
+
+fail() {
+    log_msg "ERROR: $1"
+    if [ -n "${TRIM_TEMP_LOGFILE:-}" ]; then
+        echo "$1" > "$TRIM_TEMP_LOGFILE"
+    fi
+    exit 1
+}
+
+pid_of() {
+    [ -f "$PID_FILE" ] || return 1
+    local p
+    p="$(tr -dc '0-9' < "$PID_FILE" 2>/dev/null)"
+    [ -n "$p" ] || return 1
+    printf '%s' "$p"
+}
+
+port_open() {
+    # 用 bash 内建的 /dev/tcp 探测，不依赖 nc/curl
+    (echo > "/dev/tcp/127.0.0.1/$PORT") >/dev/null 2>&1
+}
+
+is_running() {
+    local p
+    p="$(pid_of "$PID_FILE")" || return 1
+    kill -0 "$p" 2>/dev/null || return 1
+    port_open || return 1
+    return 0
+}
+
+start() {
+    if is_running; then
+        log_msg "already running, pid=$(pid_of)"
+        return 0
+    fi
+    mkdir -p "$PKGVAR" "$PKGTMP" "$PKGHOME" 2>/dev/null || true
+    if [ ! -x "$BIN" ]; then
+        chmod 755 "$BIN" 2>/dev/null || true
+    fi
+    [ -x "$BIN" ] || fail "可执行文件不存在或不可执行：$BIN"
+
+    rm -f "$PID_FILE"
+    # 关键：在工作目录下启动，配置/证书/日志才会写进 PKGVAR
+    cd "$PKGVAR" || fail "无法进入数据目录：$PKGVAR"
+    nohup "$BIN" >> "$RUN_LOG" 2>&1 &
+    local pid=$!
+    printf '%s' "$pid" > "$PID_FILE"
+
+    local i=0
+    while [ "$i" -lt 20 ]; do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            rm -f "$PID_FILE"
+            fail "LinkStar 启动后立即退出，请查看日志：$RUN_LOG"
+        fi
+        if port_open; then
+            log_msg "started, pid=$pid, port=$PORT"
+            return 0
+        fi
+        sleep 1
+        i=$((i + 1))
+    done
+
+    # 进程还在但端口没起来：可能是已有实例占着，也可能是模块初始化慢
+    if kill -0 "$pid" 2>/dev/null; then
+        log_msg "process alive but port $PORT not ready, pid=$pid"
+        return 0
+    fi
+    rm -f "$PID_FILE"
+    fail "LinkStar 启动失败，请查看日志：$RUN_LOG"
+}
+
+stop() {
+    local p
+    p="$(pid_of "$PID_FILE")" || { rm -f "$PID_FILE"; return 0; }
+    if kill -0 "$p" 2>/dev/null; then
+        kill -TERM "$p" 2>/dev/null || true
+        local i=0
+        while kill -0 "$p" 2>/dev/null && [ "$i" -lt 20 ]; do
+            sleep 1
+            i=$((i + 1))
+        done
+        if kill -0 "$p" 2>/dev/null; then
+            kill -KILL "$p" 2>/dev/null || true
+            sleep 1
+        fi
+        log_msg "stopped, pid=$p"
+    fi
+    rm -f "$PID_FILE"
+    return 0
+}
+
+ACTION="${1:-start}"
+case "$ACTION" in
+    start)   start ;;
+    stop)    stop ;;
+    restart) stop; start ;;
+    status)  if is_running; then exit 0; else exit 3; fi ;;
+    *)       echo "usage: main {start|stop|restart|status}" >&2; exit 1 ;;
+esac
+exit $?

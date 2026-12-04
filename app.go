@@ -17,6 +17,7 @@ import (
 	"linkstar/modules/ddns"
 	"linkstar/modules/ddns/dns"
 	"linkstar/modules/home"
+	"linkstar/modules/notify"
 	"linkstar/modules/proxy"
 	"linkstar/modules/stun"
 	"linkstar/modules/update"
@@ -124,6 +125,7 @@ func startModulesInBackground() {
 	initModule("Auth", auth.InitAuth)
 	initModule("Home", home.InitHome)
 	initModule("Webhook", webhook.InitWebhook)
+	initModule("Notify", notify.InitNotify)
 	// Cert 排在 STUN 前面：洞口终结 TLS 时要用它的证书
 	initModule("Cert", cert.InitCert)
 	initModule("STUN", stun.InitSTUN)

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Globe2,
   Home as HomeIcon,
@@ -1373,6 +1375,22 @@ function App() {
     api.setDefaultSearchEngine(id).catch(() => reload())
   }
 
+  // 上移/下移搜索引擎：按当前显示顺序交换相邻两项，把新的 id 顺序整体发给后端。
+  // 乐观更新本地顺序，失败时 reload 拉回真实顺序。
+  const moveEngine = async (index: number, delta: -1 | 1) => {
+    if (!config) return
+    const target = index + delta
+    if (target < 0 || target >= sortedEngines.length) return
+    const ids = sortedEngines.map((e) => e.id)
+    ;[ids[index], ids[target]] = [ids[target], ids[index]]
+    const orderById = new Map(ids.map((id, i) => [id, i]))
+    setConfig({
+      ...config,
+      searchEngines: config.searchEngines.map((e) => ({ ...e, order: orderById.get(e.id) ?? e.order })),
+    })
+    api.reorderSearchEngines(ids).catch(() => reload())
+  }
+
   const submitEngine = async (form: SearchEngineFormState) => {
     const body = {
       id: form.id,
@@ -2549,7 +2567,7 @@ function App() {
                       </button>
                     </div>
                     <div className="space-y-2">
-                      {sortedEngines.map((item) => {
+                      {sortedEngines.map((item, index) => {
                         const isDefault = item.id === config.defaultSearchEngineId
                         return (
                           <div
@@ -2571,7 +2589,25 @@ function App() {
                               <div className="truncate text-sm font-semibold text-slate-700">{item.name}</div>
                               <div className="truncate text-xs text-slate-400">{item.url}</div>
                             </div>
-                            <div className="ml-auto flex shrink-0 items-center gap-2">
+                            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => moveEngine(index, -1)}
+                                disabled={index === 0}
+                                className="grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-slate-200 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                                title="上移"
+                              >
+                                <ChevronUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => moveEngine(index, 1)}
+                                disabled={index === sortedEngines.length - 1}
+                                className="grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-slate-200 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                                title="下移"
+                              >
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => setDefaultEngine(item.id)}

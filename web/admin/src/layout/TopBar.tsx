@@ -14,6 +14,7 @@ const pageMeta: Partial<Record<PageKey, { subtitle: string }>> = {
   dashboard: { subtitle: '一站式管理网络、域名、证书与服务，让一切安全、稳定、简单' },
   stun: { subtitle: '基于 STUN 的内网穿透与连接质量检测' },
   ddns: { subtitle: '动态域名解析与多服务商同步' },
+  backup: { subtitle: '一键备份全部设置数据，随时下载留存或上传还原' },
 }
 
 export function TopBar({ active, onMenu }: TopBarProps) {

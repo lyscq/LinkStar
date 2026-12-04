@@ -14,3 +14,6 @@ core/bin/
 *.exe
 *.syso
 *.exe~
+
+# 本地临时工具链 / 交叉编译缓存
+.gotmp/

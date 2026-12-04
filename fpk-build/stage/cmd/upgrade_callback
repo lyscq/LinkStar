@@ -1,0 +1,8 @@
+#!/bin/bash
+# 升级完成后：配置和数据都在 PKGVAR，不随应用文件替换，无需迁移
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"
+APPDEST="${TRIM_APPDEST:-$(cd "$HERE/.." && pwd)}"
+PKGVAR="${TRIM_PKGVAR:-$APPDEST/var}"
+mkdir -p "$PKGVAR" 2>/dev/null || true
+exit 0

@@ -1,0 +1,4 @@
+#!/bin/bash
+# 安装完成后：无需额外动作，配置由 LinkStar 首次启动时自动生成
+set -u
+exit 0

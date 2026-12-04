@@ -30,6 +30,22 @@ func SystemRoutersProtected(g *gin.RouterGroup) {
 		app.LogClearConfigUpdateView,
 	)
 
+	// 备份与还原：备份含明文凭证、私钥等敏感数据，必须登录。
+	// 上传还原走 multipart，由 handler 自己解析，不挂 JSON 绑定中间件。
+	g.GET("system/backup/list", app.BackupListView)
+	g.POST("system/backup/create", app.BackupCreateView)
+	g.GET(
+		"system/backup/download",
+		middleware.BindQueryMiddleware[system_api.BackupDownloadRequest],
+		app.BackupDownloadView,
+	)
+	g.POST("system/backup/restore", app.BackupRestoreView)
+	g.DELETE(
+		"system/backup",
+		middleware.BindQueryMiddleware[system_api.BackupDeleteRequest],
+		app.BackupDeleteView,
+	)
+
 	// 一键更新：换二进制、重启进程，必须登录
 	g.GET("system/update", app.UpdateStatusView)
 	g.POST("system/update/check", app.UpdateCheckView)

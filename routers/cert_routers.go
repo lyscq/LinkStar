@@ -52,4 +52,11 @@ func CertRouters(g *gin.RouterGroup) {
 		middleware.BindJsonMiddleware[cert_api.CertIssueRequest],
 		app.CertIssueView,
 	)
+
+	// 下载已签发证书的证书链 / 私钥 PEM（?id=1&kind=cert|key）
+	g.GET(
+		"cert/download",
+		middleware.BindQueryMiddleware[cert_api.CertDownloadRequest],
+		app.CertDownloadView,
+	)
 }

@@ -1,0 +1,9 @@
+#!/bin/bash
+# 配置变更后：无需重启，LinkStar 从界面改配置即时生效；这里只兜底拉起服务
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"
+APPDEST="${TRIM_APPDEST:-$(cd "$HERE/.." && pwd)}"
+if [ -x "$APPDEST/cmd/main" ]; then
+    "$APPDEST/cmd/main" status >/dev/null 2>&1 || "$APPDEST/cmd/main" start >/dev/null 2>&1 || true
+fi
+exit 0

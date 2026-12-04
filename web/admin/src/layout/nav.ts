@@ -1,5 +1,6 @@
 import {
   Bell,
+  DatabaseBackup,
   FileText,
   Globe,
   LayoutDashboard,
@@ -43,6 +44,7 @@ export const navGroups: NavGroup[] = [
       // 这里读的是 logs/ 下的运行日志，不是「谁在什么时候改了什么」的审计流水，别叫审计
       { key: 'logs', label: '运行日志', icon: FileText },
       { key: 'notify', label: '通知设置', icon: Bell },
+      { key: 'backup', label: '备份与还原', icon: DatabaseBackup },
     ],
   },
 ]

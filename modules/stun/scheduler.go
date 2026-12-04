@@ -3,6 +3,7 @@ package stun
 import (
 	"context"
 	"fmt"
+	"linkstar/modules/notify"
 	"linkstar/modules/stun/model"
 	"linkstar/modules/webhook"
 	"net"
@@ -109,6 +110,7 @@ type serviceEntry struct {
 	phase        ServicePhase // 当前阶段
 	externalPort uint16       // STUN 映射后的外部端口
 	lastWebhook  string       // 最近一次触发 webhook 的 publicIP:port
+	lastNotify   string       // 最近一次触发通知的 publicIP:port，与 webhook 各记各的
 	restartCount int          // 重启次数
 	lastError    string
 	logMessages  []ServiceLog // 滚动日志
@@ -525,6 +527,7 @@ func (s *Scheduler) runService(ctx context.Context, key string, entry *serviceEn
 				probingBackoff.Reset()
 				phaseChanged := s.transition(entry, key, PhaseRunning, state.ExternalPort, state.Log)
 				s.sendServiceWebhook(entry, key, req, state, phaseChanged)
+				s.sendServiceNotify(entry, key, req, state)
 				s.syncServiceRedirect(entry, key, req, state)
 				s.syncServiceMCEntry(entry, key, req, state)
 			case STUNFailed:
@@ -688,6 +691,53 @@ func (s *Scheduler) sendServiceWebhook(entry *serviceEntry, key string, req STUN
 			return
 		}
 		s.log(entry, key, "Webhook 发送成功")
+	}()
+}
+
+// sendServiceNotify 把洞的地址变更推送到通知设置里配好的微信/钉钉/邮箱。
+//
+// 与 webhook 完全独立：不看 webhook 的开关，也不共用它的去重状态——
+// 用户可能只开通知、不开 webhook。通知每 25 秒保活都会进到这，
+// 所以只在地址变化时发一次，避免每轮都往群里刷消息。
+func (s *Scheduler) sendServiceNotify(entry *serviceEntry, key string, req STUNRequest, state STUNState) {
+	publicIP := state.ExternalIP
+	if publicIP == "" {
+		publicIP = Runtime.Network.PublicIP
+	}
+	if publicIP == "" || state.ExternalPort == 0 {
+		return
+	}
+	port := strconv.Itoa(int(state.ExternalPort))
+	address := net.JoinHostPort(publicIP, port)
+	if !entry.shouldSendNotify(address) {
+		return
+	}
+
+	event := entry.snapshot(key, EventPhaseChanged)
+	fields := map[string]string{
+		"address":       address,
+		"device_name":   event.DeviceName,
+		"external_ip":   publicIP,
+		"external_port": port,
+		"ipAddr":        address,
+		"internal_port": fmt.Sprintf("%d", req.InternalPort),
+		"phase":         PhaseRunning.String(),
+		"port":          port,
+		"protocol":      req.Protocol,
+		"service_key":   key,
+		"service_name":  req.ServiceName,
+		"target_ip":     req.TargetIP,
+		"updated_at":    time.Now().Format(time.RFC3339),
+	}
+
+	// 异步发送，失败只记日志——通知是附加能力，绝不能拖住洞的保活主循环。
+	go func() {
+		results := notify.Send(fields)
+		for _, r := range results {
+			if !r.OK {
+				s.log(entry, key, fmt.Sprintf("通知发送失败（%s）：%s", r.Channel, r.Error))
+			}
+		}
 	}()
 }
 
@@ -861,6 +911,18 @@ func (e *serviceEntry) shouldSendWebhook(address string, phaseChanged bool, only
 		return phaseChanged && !onlyWhenChanged
 	}
 	e.lastWebhook = address
+	return true
+}
+
+// shouldSendNotify 通知只在地址变化时发一次。
+// 和 webhook 各记各的 last*，免得一边开关变化影响另一边的推送节奏。
+func (e *serviceEntry) shouldSendNotify(address string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.lastNotify == address {
+		return false
+	}
+	e.lastNotify = address
 	return true
 }
 

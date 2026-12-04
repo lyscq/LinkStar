@@ -4,6 +4,7 @@ import {
   CircleCheck,
   CircleSlash,
   Clock,
+  Download,
   FileKey,
   FolderOpen,
   KeyRound,
@@ -776,6 +777,17 @@ export function Cert() {
     }
   }
 
+  // 下载证书链 / 私钥。只有签发成功（内存里已装载）的证书才有 PEM 可下。
+  // 私钥泄露等于证书被冒用，下载前弹一次确认。
+  const downloadPEM = async (c: Certificate, kind: 'cert' | 'key') => {
+    if (kind === 'key' && !window.confirm(`下载「${c.name}」的私钥？\n私钥只应保存在可信设备，泄露后他人可冒用该证书。`)) return
+    try {
+      await api.downloadCertPEM(c.id, kind)
+    } catch (e) {
+      toast('下载失败: ' + (e instanceof Error ? e.message : ''))
+    }
+  }
+
   if (loadErr && !certs) {
     return (
       <Card>
@@ -981,6 +993,24 @@ export function Cert() {
                           >
                             <Upload className="h-3 w-3" />
                           </button>
+                        )}
+                        {c.loaded && (
+                          <>
+                            <button
+                              onClick={() => downloadPEM(c, 'cert')}
+                              className="grid h-6 w-6 place-items-center rounded-md text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
+                              title="下载证书链（fullchain.pem）"
+                            >
+                              <Download className="h-3 w-3" />
+                            </button>
+                            <button
+                              onClick={() => downloadPEM(c, 'key')}
+                              className="grid h-6 w-6 place-items-center rounded-md text-slate-400 hover:bg-amber-50 hover:text-amber-600"
+                              title="下载私钥（privkey.pem，请妥善保管）"
+                            >
+                              <KeyRound className="h-3 w-3" />
+                            </button>
+                          </>
                         )}
                         <button
                           onClick={() => setEditModal({ open: true, initial: c })}

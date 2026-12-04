@@ -14,7 +14,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ active, onChange, open, onClose }: SidebarProps) {
-  const [version, setVersion] = useState('0.7.3')
+  const [version, setVersion] = useState('0.7.4')
   const [latest, setLatest] = useState('')
 
   useEffect(() => {

@@ -39,6 +39,7 @@ func Run(webFS fs.FS) {
 	CertRouters(protected)
 	ProxyRouters(protected)
 	WebhookRouters(protected)
+	NotifyRouters(protected)
 	HomeRoutersProtected(protected)
 	SystemRoutersProtected(protected)
 

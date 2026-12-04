@@ -1,0 +1,9 @@
+#!/bin/bash
+# 升级前：先停掉旧进程，避免二进制被占用
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"
+APPDEST="${TRIM_APPDEST:-$(cd "$HERE/.." && pwd)}"
+if [ -x "$APPDEST/cmd/main" ]; then
+    "$APPDEST/cmd/main" stop >/dev/null 2>&1 || true
+fi
+exit 0

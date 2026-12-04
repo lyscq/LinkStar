@@ -5,6 +5,7 @@ import (
 	"linkstar/api/cert_api"
 	"linkstar/api/ddns_api"
 	"linkstar/api/home_api"
+	"linkstar/api/notify_api"
 	"linkstar/api/proxy_api"
 	"linkstar/api/stun_api"
 	"linkstar/api/system_api"
@@ -18,6 +19,7 @@ type Api struct {
 	CertApi    cert_api.CertApi
 	ProxyApi   proxy_api.ProxyApi
 	WebhookApi webhook_api.WebhookApi
+	NotifyApi  notify_api.NotifyApi
 	AuthApi    auth_api.AuthApi
 	SystemApi  system_api.SystemApi
 }

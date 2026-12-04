@@ -1,0 +1,10 @@
+#!/bin/bash
+# 安装前：创建配置/数据/日志的持久目录
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"
+APPDEST="${TRIM_APPDEST:-$(cd "$HERE/.." && pwd)}"
+PKGVAR="${TRIM_PKGVAR:-$APPDEST/var}"
+PKGTMP="${TRIM_PKGTMP:-$APPDEST/tmp}"
+PKGHOME="${TRIM_PKGHOME:-$APPDEST/home}"
+mkdir -p "$PKGVAR" "$PKGTMP" "$PKGHOME" 2>/dev/null || true
+exit 0

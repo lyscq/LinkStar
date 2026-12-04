@@ -1,0 +1,16 @@
+appname               = LinkStar
+version               = 0.7.3
+display_name          = LinkStar
+desc                  = 家里没有公网 IP，也能把服务放到外面访问。STUN + UPnP 打洞、DDNS、证书、反向代理、导航主页，一个 Go 单二进制。已修复 STUN 打洞周期性断连，并新增反代特权端口一键提权、日志一键清除与自动清除周期设置。
+source                = thirdparty
+platform              = x86
+maintainer            = ZluxYao
+maintainer_url        = https://github.com/ZluxYao/LinkStar
+os_min_version        = 1.2.0
+desktop_uidir         = ui
+desktop_applaunchname = LinkStar.Application
+ctl_stop              = true
+checkport             = false
+service_port          = 3333
+changelog             = 0.7.3: 修复 STUN 保活心跳只上报一次导致的入口同步失败与周期性断连；UPnP 重建/续约失败不再误判死整个洞；新增反代 80/443 端口权限获取；运行日志支持一键清除与自动清除周期（1周/半月/月/年）。
+checksum              = 7fade4684c5e45039d798fe0b5e9e92a
