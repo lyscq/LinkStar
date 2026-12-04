@@ -1,5 +1,5 @@
 <div align="center">
-# 注明：该LinkStar著作权归ZluxYao，只是因使用过程中遇到自动断连及日志累计太多等问题进行了两次版本更新。
+# 注明：该LinkStar著作权归ZluxYao，只是因使用过程中遇到自动断连及日志累计太多、需要增加功能等问题进行了版本更新。
 <br>
 <img src="docs/img/logo.png" alt="LinkStar Logo" width="140">
 
