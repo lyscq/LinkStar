@@ -1,12 +1,12 @@
 {
   "fixed": {
-    "file_version": "0.7.4",
-    "product_version": "0.7.4"
+    "file_version": "0.7.5",
+    "product_version": "0.7.5"
   },
   "info": {
     "0409": {
-      "FileVersion": "0.7.4",
-      "ProductVersion": "0.7.4",
+      "FileVersion": "0.7.5",
+      "ProductVersion": "0.7.5",
       "OriginalFilename": "linkstar-desktop.exe",
       "InternalName": "linkstar",
       "CompanyName": "LinkStar",

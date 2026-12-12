@@ -69,7 +69,7 @@ func InitSTUN() error {
 	g.Go(func() error {
 		gateway := DiscoverUPnPGateway()
 		SelectDefaultGateway(gateway)
-		Runtime.UpnpGateway = gateway
+		setUpnpGateway(gateway)
 		return nil
 	})
 

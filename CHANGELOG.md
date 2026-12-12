@@ -4,6 +4,36 @@
 `api/system_api/version.go`、`build/windows/info.json`、`build/windows/wails.exe.manifest`、
 `web/admin/src/layout/Sidebar.tsx`（并重新构建 admin 的 dist）。
 
+## 0.7.5 (2026-12-12)
+
+飞牛 fnOS x86 应用包：`LinkStar-0.7.5-x86.fpk`
+
+### 修复
+
+- **UPnP 网关失联导致隧道反复重启（重启次数暴涨到数百次）**：
+  - goupnp client 固化了 SSDP 发现时的控制 URL（形如 `http://192.168.50.1:15156/ctl/IPConn`）。
+    路由器重启或 UPnP 服务重开后端口变化，旧 client 一直 `connection refused`；
+    原代码只在「出口网卡变化」时重新发现，网关自身抖动无法自愈。
+  - `AddPortMapping` / `DeletePortMapping` / `CheckPortMapping` 统一接入 `withGatewayRetry`：
+    遇到连接拒绝、超时、主机不可达等网络症状时自动重新发现网关并重试一次。
+    发现过程串行化并带 30 秒冷却，防止多个隧道同时触发 SSDP 发现风暴；
+    只有发现到可用网关才替换缓存，避免把好网关换成空壳。
+  - **初始建洞失败不再判死隧道**：UPnP 映射建立失败由 `return err` 改为记日志后继续建洞，
+    靠保活循环里每 1 分钟的映射检查重建形成自愈闭环；同时只在映射确实建成功后才登记退出删除。
+    此前一旦洞曾活过（`everAlive`），调度器就按退避无限重启，旧网关 URL 又必然失败 —— 这正是截图里
+    「重启 701 次」的根因。
+  - 全局网关指针的读写改为加锁，避免重发现 goroutine 与隧道 goroutine 的数据竞争。
+
+### 新增
+
+- 单元测试：网关不可达错误识别、冷却期内的重发现抑制、初始 UPnP 失败隧道仍能打通
+  （`TestUPnPInitialFailureNotFatal`）。
+
+### 变更
+
+- 版本号统一升至 0.7.5（后端、Windows 构建信息、前端侧栏），并重建 admin 的 dist；
+  fpk manifest 的 `desc` / `changelog` 同步更新。
+
 ## 0.7.4 (2026-12-04)
 
 飞牛 fnOS x86 应用包：`LinkStar-0.7.4-x86.fpk`

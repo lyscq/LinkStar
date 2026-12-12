@@ -261,62 +261,68 @@ func AddPortMapping(localIP string, externalPort, internalPort uint16, protocol,
 
 	logrus.Infof("尝试添加端口映射: 外部端口 %d -> 内部端口 %d (%s)", externalPort, internalPort, protocol)
 
-	gw := Runtime.UpnpGateway
-	if gw.DefaultGateway == "" {
-		return fmt.Errorf("未初始化网关")
-	}
+	// 网关失联（控制 URL 端口变了）时重新发现并重试一次，见 upnp_gateway_refresh.go
+	err := withGatewayRetry(func(gw *model.UpnpGateway) error {
+		if gw == nil || gw.DefaultGateway == "" {
+			return fmt.Errorf("未初始化网关")
+		}
 
-	var err error
-	switch gw.DefaultGateway {
-	case "IGDv2":
-		err = gw.DefaultV2.AddPortMapping(
-			"",           // NewRemoteHost: 空字符串表示接受来自任意IP的连接
-			externalPort, // NewExternalPort: 外网端口号
-			protocol,     // NewProtocol: "TCP" 或 "UDP"
-			internalPort, // NewInternalPort: 内网端口号
-			localIP,      // NewInternalClient: 内网目标IP（本机IP）
-			true,         // NewEnabled: 是否启用此映射
-			description,  // NewPortMappingDescription: 映射说明
-			uint32(0),    // NewLeaseDuration: 租期，0表示永久有效
-		)
-	case "IGDv1":
-		err = gw.DefaultV1.AddPortMapping(
-			"",
-			externalPort,
-			protocol,
-			internalPort,
-			localIP,
-			true,
-			description,
-			uint32(0),
-		)
-	case "IGDv2ppp":
-		err = gw.DefaultV2ppp.AddPortMapping(
-			"",
-			externalPort,
-			protocol,
-			internalPort,
-			localIP,
-			true,
-			description,
-			uint32(0),
-		)
-	case "IGDv1ppp":
-		err = gw.DefaultV1ppp.AddPortMapping(
-			"",
-			externalPort,
-			protocol,
-			internalPort,
-			localIP,
-			true,
-			description,
-			uint32(0),
-		)
-	default:
-		return fmt.Errorf("没有可用的默认UPnP网关")
-	}
+		var err error
+		switch gw.DefaultGateway {
+		case "IGDv2":
+			err = gw.DefaultV2.AddPortMapping(
+				"",           // NewRemoteHost: 空字符串表示接受来自任意IP的连接
+				externalPort, // NewExternalPort: 外网端口号
+				protocol,     // NewProtocol: "TCP" 或 "UDP"
+				internalPort, // NewInternalPort: 内网端口号
+				localIP,      // NewInternalClient: 内网目标IP（本机IP）
+				true,         // NewEnabled: 是否启用此映射
+				description,  // NewPortMappingDescription: 映射说明
+				uint32(0),    // NewLeaseDuration: 租期，0表示永久有效
+			)
+		case "IGDv1":
+			err = gw.DefaultV1.AddPortMapping(
+				"",
+				externalPort,
+				protocol,
+				internalPort,
+				localIP,
+				true,
+				description,
+				uint32(0),
+			)
+		case "IGDv2ppp":
+			err = gw.DefaultV2ppp.AddPortMapping(
+				"",
+				externalPort,
+				protocol,
+				internalPort,
+				localIP,
+				true,
+				description,
+				uint32(0),
+			)
+		case "IGDv1ppp":
+			err = gw.DefaultV1ppp.AddPortMapping(
+				"",
+				externalPort,
+				protocol,
+				internalPort,
+				localIP,
+				true,
+				description,
+				uint32(0),
+			)
+		default:
+			return fmt.Errorf("没有可用的默认UPnP网关")
+		}
+		if err != nil {
+			return fmt.Errorf("添加端口映射失败 [%s]: %w", gw.DefaultGateway, err)
+		}
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("添加端口映射失败 [%s]: %w", gw.DefaultGateway, err)
+		return err
 	}
 
 	logrus.Infof("端口映射添加成功! 外部:%d -> 内部:%d (%s)", externalPort, internalPort, protocol)
@@ -350,26 +356,31 @@ func AddPortMapping(localIP string, externalPort, internalPort uint16, protocol,
 // 删除Upnp端口映射
 func DeletePortMapping(externalPort uint16, protocol string) error {
 
-	gw := Runtime.UpnpGateway
-	if gw.DefaultGateway == "" {
-		return fmt.Errorf("未初始化网关")
-	}
+	err := withGatewayRetry(func(gw *model.UpnpGateway) error {
+		if gw == nil || gw.DefaultGateway == "" {
+			return fmt.Errorf("未初始化网关")
+		}
 
-	var err error
-	switch gw.DefaultGateway {
-	case "IGDv2":
-		err = gw.DefaultV2.DeletePortMapping("", externalPort, protocol)
-	case "IGDv1":
-		err = gw.DefaultV1.DeletePortMapping("", externalPort, protocol)
-	case "IGDv2ppp":
-		err = gw.DefaultV2ppp.DeletePortMapping("", externalPort, protocol)
-	case "IGDv1ppp":
-		err = gw.DefaultV1ppp.DeletePortMapping("", externalPort, protocol)
-	default:
-		return fmt.Errorf("没有可用的默认UPnP网关")
-	}
+		var err error
+		switch gw.DefaultGateway {
+		case "IGDv2":
+			err = gw.DefaultV2.DeletePortMapping("", externalPort, protocol)
+		case "IGDv1":
+			err = gw.DefaultV1.DeletePortMapping("", externalPort, protocol)
+		case "IGDv2ppp":
+			err = gw.DefaultV2ppp.DeletePortMapping("", externalPort, protocol)
+		case "IGDv1ppp":
+			err = gw.DefaultV1ppp.DeletePortMapping("", externalPort, protocol)
+		default:
+			return fmt.Errorf("没有可用的默认UPnP网关")
+		}
+		if err != nil {
+			return fmt.Errorf("删除端口映射失败 [%s]: %w", gw.DefaultGateway, err)
+		}
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("删除端口映射失败 [%s]: %w", gw.DefaultGateway, err)
+		return err
 	}
 
 	logrus.Infof("端口映射删除成功! 内部:%d (%s)", externalPort, protocol)
@@ -395,45 +406,53 @@ func DeletePortMapping(externalPort uint16, protocol string) error {
 
 // 检测UPnP端口映射是否存在
 func CheckPortMapping(externalPort uint16, protocol string) (bool, error) {
-	gw := Runtime.UpnpGateway
-	if gw.DefaultGateway == "" {
-		return false, fmt.Errorf("未初始化网关")
-	}
-
 	protocol = strings.ToUpper(strings.TrimSpace(protocol))
 
-	var (
-		internalClient string
-		internalPort   uint16
-		enabled        bool
-		err            error
-	)
-
-	switch gw.DefaultGateway {
-	case "IGDv2":
-		internalPort, internalClient, enabled, _, _, err =
-			gw.DefaultV2.GetSpecificPortMappingEntry("", externalPort, protocol)
-	case "IGDv1":
-		internalPort, internalClient, enabled, _, _, err =
-			gw.DefaultV1.GetSpecificPortMappingEntry("", externalPort, protocol)
-	case "IGDv2ppp":
-		internalPort, internalClient, enabled, _, _, err =
-			gw.DefaultV2ppp.GetSpecificPortMappingEntry("", externalPort, protocol)
-	case "IGDv1ppp":
-		internalPort, internalClient, enabled, _, _, err =
-			gw.DefaultV1ppp.GetSpecificPortMappingEntry("", externalPort, protocol)
-	default:
-		return false, fmt.Errorf("没有可用的默认UPnP网关")
-	}
-
-	if err != nil {
-		if strings.Contains(err.Error(), "714") || strings.Contains(err.Error(), "NoSuchEntryInArray") {
-			return false, nil
+	var exists bool
+	err := withGatewayRetry(func(gw *model.UpnpGateway) error {
+		if gw == nil || gw.DefaultGateway == "" {
+			return fmt.Errorf("未初始化网关")
 		}
-		return false, fmt.Errorf("查询端口映射失败 [%s]: %w", gw.DefaultGateway, err)
-	}
 
-	logrus.Infof("端口映射存在: 外部:%d -> 内部:%s:%d (%s) enabled=%v",
-		externalPort, internalClient, internalPort, protocol, enabled)
-	return true, nil
+		var (
+			internalClient string
+			internalPort   uint16
+			enabled        bool
+			err            error
+		)
+
+		switch gw.DefaultGateway {
+		case "IGDv2":
+			internalPort, internalClient, enabled, _, _, err =
+				gw.DefaultV2.GetSpecificPortMappingEntry("", externalPort, protocol)
+		case "IGDv1":
+			internalPort, internalClient, enabled, _, _, err =
+				gw.DefaultV1.GetSpecificPortMappingEntry("", externalPort, protocol)
+		case "IGDv2ppp":
+			internalPort, internalClient, enabled, _, _, err =
+				gw.DefaultV2ppp.GetSpecificPortMappingEntry("", externalPort, protocol)
+		case "IGDv1ppp":
+			internalPort, internalClient, enabled, _, _, err =
+				gw.DefaultV1ppp.GetSpecificPortMappingEntry("", externalPort, protocol)
+		default:
+			return fmt.Errorf("没有可用的默认UPnP网关")
+		}
+
+		if err != nil {
+			if strings.Contains(err.Error(), "714") || strings.Contains(err.Error(), "NoSuchEntryInArray") {
+				exists = false
+				return nil // 映射不存在不是故障，是正常查询结果
+			}
+			return fmt.Errorf("查询端口映射失败 [%s]: %w", gw.DefaultGateway, err)
+		}
+
+		logrus.Infof("端口映射存在: 外部:%d -> 内部:%s:%d (%s) enabled=%v",
+			externalPort, internalClient, internalPort, protocol, enabled)
+		exists = true
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	return exists, nil
 }

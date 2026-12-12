@@ -113,17 +113,27 @@ func (STUNRunner) Run(ctx context.Context, req STUNRequest, onState func(STUNSta
 				fmt.Sprintf("EasyLink-%s", req.ServiceName),
 				localIP,
 			)
-			if err != nil {
-				upnpCancel()
-				return err
-			}
-			// 释放资源
 			upnpCancel()
-			defer func() {
-				go DeletePortMapping(localPort, strings.ToUpper(protocol))
-			}()
+			if err != nil {
+				// UPnP 映射失败不等于洞死了：STUN 打洞本身已经拿到公网映射，
+				// 路由器 UPnP 服务重启/短暂不可用都很常见。之前这里直接 return err，
+				// 一旦洞曾经活过（everAlive），scheduler 就按 1min 退避无限重启，
+				// 旧网关 client 的失效 URL 又导致每次都失败 —— 形成刷屏式重启。
+				// 改成降级：记一笔日志后继续建洞，保活循环里的 upnpCheckCh 每 1min
+				// 会重新检测并重建映射（且重建现在会重发现失联网关），形成自愈闭环。
+				msg := fmt.Sprintf("UPnP 端口映射建立失败，隧道继续运行并将自动重试: %v", err)
+				logrus.Warn(msg)
+				if onState != nil {
+					onState(STUNState{State: STUNLog, Log: msg})
+				}
+			} else {
+				// 只在映射确实建成功后才登记删除，避免退出时删一条不存在的映射
+				defer func() {
+					go DeletePortMapping(localPort, strings.ToUpper(protocol))
+				}()
+				onState(STUNState{State: STUNLog, Log: fmt.Sprintf("UPNP启动成功：路由:%d->%s:%d", localPort, localIP, localPort)})
+			}
 		}
-		onState(STUNState{State: STUNLog, Log: fmt.Sprintf("UPNP启动成功：路由:%d->%s:%d", localPort, localIP, localPort)})
 	}
 
 	// 把端口传出去

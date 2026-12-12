@@ -129,7 +129,7 @@ func refreshOutboundIface() {
 	logrus.Warnf("出口网卡变化：%s → %s，重新选 UPnP 网关并重启打洞服务", old, cur)
 	gateway := DiscoverUPnPGateway()
 	SelectDefaultGateway(gateway)
-	Runtime.UpnpGateway = gateway
+	setUpnpGateway(gateway)
 
 	// 公网 IP 交给紧接着的那一轮去问；LocalIP 在这里先换掉，
 	// 不然下面重启的服务还会绑回旧地址

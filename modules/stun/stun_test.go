@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"linkstar/modules/stun/model"
+
 	"github.com/pion/stun"
 )
 
@@ -109,6 +111,57 @@ func TestAliveRepeatsOnKeepalive(t *testing.T) {
 	got := aliveCount.Load()
 	if got < 2 {
 		t.Fatalf("保活没有重复上报 STUNAlive：期望 >=2，实际 %d", got)
+	}
+}
+
+// TestUPnPInitialFailureNotFatal 初始建洞时 UPnP 映射失败不应判死整个隧道。
+//
+// 路由器 UPnP 服务重启后控制 URL 失效，AddPortMapping 会失败。旧代码在此
+// 直接 return err，scheduler 见洞曾活过就按 1min 退避无限重启（刷到 701 次）。
+// 现在降级为 warn + 继续建洞，靠保活循环的重建自愈。这里用一个未初始化
+// 的网关让 AddPortMapping 必然失败，确认 Run 仍能拿到 STUNAlive、不返回错误。
+func TestUPnPInitialFailureNotFatal(t *testing.T) {
+	stunAddr := startFakeSTUNServer(t)
+
+	oldOutbound, oldService, oldLocalIP, oldGw :=
+		currentOutboundIface.Load(), Runtime.STUNService, Runtime.Network.LocalIP, currentGateway()
+	t.Cleanup(func() {
+		currentOutboundIface.Store(oldOutbound)
+		Runtime.STUNService, Runtime.Network.LocalIP = oldService, oldLocalIP
+		setUpnpGateway(oldGw)
+	})
+	currentOutboundIface.Store(&OutboundIface{Name: "lo", LocalIP: "127.0.0.1"})
+	Runtime.STUNService = &STUNService{BestSTUNServer: stunAddr}
+	Runtime.Network.LocalIP = "127.0.0.1"
+	// 空网关 → AddPortMapping 立刻失败；且错误不是网络类，不会触发重发现风暴
+	setUpnpGateway(&model.UpnpGateway{})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	alive := make(chan struct{}, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- NewSTUNRunner().Run(ctx, STUNRequest{
+			ServiceName: "test", TargetIP: "127.0.0.1", InternalPort: 9,
+			Protocol: "tcp", UseUPnP: true,
+		}, func(s STUNState) {
+			if s.State == STUNAlive {
+				select {
+				case alive <- struct{}{}:
+				default:
+				}
+			}
+		})
+	}()
+
+	select {
+	case <-alive:
+		// UPnP 失败后隧道仍打通，符合预期
+	case err := <-done:
+		t.Fatalf("UPnP 初始映射失败不应判死隧道，但 Run 返回了: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("5 秒内没有打通隧道")
 	}
 }
 
